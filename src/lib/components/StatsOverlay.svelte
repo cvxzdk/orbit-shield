@@ -1,59 +1,25 @@
 <script>
-    import { totalSatellites, satellitesAtRisk, pinnedCount } from '../utils/satelliteStore';
+    import { stats, simulationSpeed } from '../utils/satelliteStore';
 </script>
 
-<div class="stats-overlay">
-    <div class="stat-row">
-        <span class="stat-label">Total Satellites:</span>
-        <span class="stat-value">{$totalSatellites}</span>
+<div class="overlay">
+    <div class="box">
+        <div class="label">TOTAL SATS</div>
+        <div class="val">{$stats.total}</div>
     </div>
-    <div class="stat-row">
-        <span class="stat-label">At Risk:</span>
-        <span class="stat-value risk">{$satellitesAtRisk}</span>
+    <div class="box">
+        <div class="label">LEO</div>
+        <div class="val">{$stats.leo}</div>
     </div>
-    <div class="stat-row">
-        <span class="stat-label">Pinned:</span>
-        <span class="stat-value">{$pinnedCount}</span>
+    <div class="box">
+        <div class="label">SIM SPEED</div>
+        <div class="val">{$simulationSpeed}x</div>
     </div>
 </div>
 
 <style>
-    .stats-overlay {
-        position: absolute;
-        top: 20px;
-        left: 20px;
-        background: rgba(0, 0, 0, 0.4);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 12px;
-        padding: 16px 20px;
-        font-size: 12px;
-        color: rgba(255, 255, 255, 0.8);
-        min-width: 200px;
-        z-index: 10;
-    }
-
-    .stat-row {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 8px;
-    }
-
-    .stat-row:last-child {
-        margin-bottom: 0;
-    }
-
-    .stat-label {
-        color: rgba(255, 255, 255, 0.5);
-    }
-
-    .stat-value {
-        font-weight: 600;
-        color: #fff;
-    }
-
-    .stat-value.risk {
-        color: #ff4d4d;
-    }
+    .overlay { position: absolute; top: 20px; left: 20px; display: flex; gap: 10px; z-index: 100; pointer-events: none; }
+    .box { background: rgba(0,0,0,0.7); backdrop-filter: blur(10px); padding: 10px 15px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); }
+    .label { font-size: 10px; color: #888; font-weight: bold; }
+    .val { font-size: 18px; color: #fff; font-family: monospace; }
 </style>

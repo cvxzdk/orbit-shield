@@ -2,341 +2,149 @@
     import { onMount, onDestroy } from 'svelte';
     import * as THREE from 'three';
     import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
-    import { satellites, pinnedSatellites, isAnalyzing } from '../utils/satelliteStore';
+    import { processedSatellites, pinnedSatellites, visualizationMode, simulationTime } from '../utils/satelliteStore';
+    import { getGMST, eciToGeodetic } from '../utils/orbitalMath';
 
-    let container;
-    let scene, camera, renderer, controls;
-    let earthMesh, starField;
-    let satelliteInstancedMesh;
-    let satelliteMeshes = new Map();
-    let animationId;
-    let highlightTimeouts = [];
-
-    const R_EARTH = 6371;
-    const MAX_SATELLITES = 1000;
-    const tempObject = new THREE.Object3D();
+    let container, scene, camera, renderer, controls;
+    let satMesh, earthMesh, lineGroup;
+    let animationFrame;
+    const tempObj = new THREE.Object3D();
     const tempColor = new THREE.Color();
-
-    // Reactive updates with debouncing
-    let updateScheduled = false;
-    $: if ($satellites.length > 0 && !updateScheduled) {
-        updateScheduled = true;
-        requestAnimationFrame(() => {
-            updateSatelliteMeshes();
-            updateScheduled = false;
-        });
-    }
-
-    $: if ($pinnedSatellites || $isAnalyzing) {
-        updatePinnedColors();
-    }
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xffff00, opacity: 0.5, transparent: true });
 
     onMount(() => {
-        initScene();
+        init();
         animate();
     });
 
-    onDestroy(() => {
-        if (animationId) cancelAnimationFrame(animationId);
-        highlightTimeouts.forEach(clearTimeout);
-        cleanup();
-    });
-
-    function initScene() {
+    function init() {
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0x020408);
-        scene.fog = new THREE.FogExp2(0x080a15, 0.000002);
-
-        camera = new THREE.PerspectiveCamera(
-            50,
-            container.clientWidth / container.clientHeight,
-            0.1,
-            1000000
-        );
-        camera.position.set(0, 8000, 20000);
+        
+        camera = new THREE.PerspectiveCamera(45, container.clientWidth/container.clientHeight, 100, 100000);
+        camera.position.set(12000, 6000, 12000);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setSize(container.clientWidth, container.clientHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         container.appendChild(renderer.domElement);
 
         controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
-        controls.dampingFactor = 0.05;
-        controls.minDistance = 8000;
-        controls.maxDistance = 50000;
-        controls.autoRotate = true;
-        controls.autoRotateSpeed = 0.3;
-
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
-        scene.add(ambientLight);
-
-        const sunLight = new THREE.DirectionalLight(0xffffff, 1.5);
-        sunLight.position.set(1, 0.5, 1).normalize();
-        scene.add(sunLight);
-
-        createEarth();
-        createStarField();
-        createSatelliteInstances();
-
-        window.addEventListener('resize', onWindowResize);
-    }
-
-    function createEarth() {
-        const geometry = new THREE.SphereGeometry(R_EARTH, 64, 64);
-        const textureLoader = new THREE.TextureLoader();
-        const nightTexture = textureLoader.load(
-            'https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_lights_2048.png'
-        );
-
-        const material = new THREE.ShaderMaterial({
-            uniforms: {
-                uNightTexture: { value: nightTexture },
-                uSunDirection: { value: new THREE.Vector3(1, 0.5, 1).normalize() }
-            },
-            vertexShader: `
-                varying vec2 vUv;
-                varying vec3 vNormal;
-                void main() {
-                    vUv = uv;
-                    vNormal = normalize(normalMatrix * normal);
-                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-                }
-            `,
-            fragmentShader: `
-                uniform sampler2D uNightTexture;
-                varying vec2 vUv;
-                varying vec3 vNormal;
-                void main() {
-                    vec3 nightColor = texture2D(uNightTexture, vUv).rgb;
-                    vec3 glow = vec3(0.1, 0.2, 0.4) * (1.0 - abs(vNormal.z));
-                    gl_FragColor = vec4(nightColor * 1.5 + glow, 1.0);
-                }
-            `
+        
+        const earthGeo = new THREE.SphereGeometry(6371, 64, 64);
+        const earthMat = new THREE.MeshPhongMaterial({
+            map: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_atmos_2048.jpg'),
+            specular: new THREE.Color(0x333333),
+            shininess: 15
         });
-
-        earthMesh = new THREE.Mesh(geometry, material);
+        earthMesh = new THREE.Mesh(earthGeo, earthMat);
         scene.add(earthMesh);
 
-        const atmGeometry = new THREE.SphereGeometry(R_EARTH + 100, 64, 64);
-        const atmMaterial = new THREE.MeshBasicMaterial({
-            color: 0x6496ff,
-            transparent: true,
-            opacity: 0.12,
-            side: THREE.BackSide,
-            blending: THREE.AdditiveBlending
-        });
-        const atmosphere = new THREE.Mesh(atmGeometry, atmMaterial);
-        scene.add(atmosphere);
+        scene.add(new THREE.AmbientLight(0x333333));
+        const sun = new THREE.DirectionalLight(0xffffff, 1);
+        sun.position.set(1,0,0);
+        scene.add(sun);
+
+        const satGeo = new THREE.BoxGeometry(40, 40, 40);
+        const satMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        satMesh = new THREE.InstancedMesh(satGeo, satMat, 5000);
+        scene.add(satMesh);
+
+        lineGroup = new THREE.Group();
+        scene.add(lineGroup);
+
+        window.addEventListener('resize', resize);
     }
 
-    function createStarField() {
-        const geometry = new THREE.BufferGeometry();
-        const vertices = [];
-        const colors = [];
+    $: if ($processedSatellites) updateSats($processedSatellites, $visualizationMode, $pinnedSatellites);
+    $: if ($simulationTime) updateEarthRotation($simulationTime);
 
-        for (let i = 0; i < 8000; i++) {
-            const radius = 80000 + Math.random() * 30000;
-            const theta = Math.random() * Math.PI * 2;
-            const phi = Math.acos((Math.random() * 2) - 1);
-            
-            vertices.push(
-                radius * Math.sin(phi) * Math.cos(theta),
-                radius * Math.sin(phi) * Math.sin(theta),
-                radius * Math.cos(phi)
-            );
-
-            const brightness = 0.5 + Math.random() * 0.5;
-            colors.push(brightness, brightness, brightness);
-        }
-
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-
-        const material = new THREE.PointsMaterial({
-            size: 2,
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.8
-        });
-
-        starField = new THREE.Points(geometry, material);
-        scene.add(starField);
+    function updateEarthRotation(date) {
+        if (!earthMesh) return;
+        const gmst = getGMST(date);
+        earthMesh.rotation.y = gmst * Math.PI / 180;
     }
 
-    function createSatelliteInstances() {
-        const geometry = new THREE.SphereGeometry(20, 8, 8);
-        const material = new THREE.MeshBasicMaterial();
+    function updateSats(sats, mode, pinned) {
+        if (!satMesh) return;
         
-        satelliteInstancedMesh = new THREE.InstancedMesh(
-            geometry,
-            material,
-            MAX_SATELLITES
-        );
-        satelliteInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        const pinnedIds = new Set(pinned.map(p => p.noradId));
         
-        // Enable per-instance colors
-        const colors = new Float32Array(MAX_SATELLITES * 3);
-        satelliteInstancedMesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
-        
-        scene.add(satelliteInstancedMesh);
-    }
+        sats.forEach((sat, i) => {
+            tempObj.position.set(sat.position.x, sat.position.y, sat.position.z);
+            tempObj.updateMatrix();
+            satMesh.setMatrixAt(i, tempObj.matrix);
 
-    function updateSatelliteMeshes() {
-        if (!satelliteInstancedMesh) return;
-        
-        satelliteMeshes.clear();
-        
-        $satellites.forEach((sat, index) => {
-            // Update position
-            tempObject.position.set(sat.position.x, sat.position.y, sat.position.z);
-            tempObject.updateMatrix();
-            satelliteInstancedMesh.setMatrixAt(index, tempObject.matrix);
-            
-            // Update color
-            const color = sat.atRisk ? 0xff4d4d : 0x4ade80;
-            tempColor.setHex(color);
-            satelliteInstancedMesh.setColorAt(index, tempColor);
-            
-            // Store reference
-            satelliteMeshes.set(sat.noradId, index);
-        });
-        
-        // Hide unused instances by moving them far away
-        for (let i = $satellites.length; i < MAX_SATELLITES; i++) {
-            tempObject.position.set(0, -100000, 0);
-            tempObject.updateMatrix();
-            satelliteInstancedMesh.setMatrixAt(i, tempObject.matrix);
-        }
-        
-        satelliteInstancedMesh.instanceMatrix.needsUpdate = true;
-        satelliteInstancedMesh.instanceColor.needsUpdate = true;
-        satelliteInstancedMesh.count = $satellites.length;
-    }
-
-    function updatePinnedColors() {
-        if (!satelliteInstancedMesh) return;
-
-        if ($isAnalyzing) {
-            // Turn non-pinned satellites to yellow during analysis
-            $satellites.forEach((sat, index) => {
-                if (!$pinnedSatellites.find(s => s.noradId === sat.noradId)) {
-                    tempColor.setHex(0xfbbf24);
-                    satelliteInstancedMesh.setColorAt(index, tempColor);
-                }
-            });
-        } else {
-            // Update pinned satellites to blue
-            $pinnedSatellites.forEach(sat => {
-                const index = satelliteMeshes.get(sat.noradId);
-                if (index !== undefined) {
-                    tempColor.setHex(0x6496ff);
-                    satelliteInstancedMesh.setColorAt(index, tempColor);
-                }
-            });
-        }
-        
-        satelliteInstancedMesh.instanceColor.needsUpdate = true;
-    }
-
-    export function highlightResult(hasCollision) {
-        // Clear existing timeouts
-        highlightTimeouts.forEach(clearTimeout);
-        highlightTimeouts = [];
-
-        if (!satelliteInstancedMesh) return;
-
-        // Highlight pinned satellites
-        $pinnedSatellites.forEach(sat => {
-            const index = satelliteMeshes.get(sat.noradId);
-            if (index !== undefined) {
-                const color = hasCollision ? 0xff4d4d : 0xffffff;
-                tempColor.setHex(color);
-                satelliteInstancedMesh.setColorAt(index, tempColor);
+            if (pinnedIds.has(sat.noradId)) {
+                tempColor.setHex(0x00ffff);
+            } else if (mode === 'heatmap') {
+                const hue = sat.inclination / 180;
+                tempColor.setHSL(hue, 1, 0.5);
+            } else if (mode === 'altitude') {
+                const h = Math.max(0, Math.min(1, (sat.altitude - 300) / 1000));
+                tempColor.setHSL(0.6 - h * 0.6, 1, 0.5);
+            } else {
+                tempColor.setHex(0xaaaaaa);
             }
+            satMesh.setColorAt(i, tempColor);
         });
-        satelliteInstancedMesh.instanceColor.needsUpdate = true;
 
-        // Reset pinned satellites after delay
-        const resetPinned = setTimeout(() => {
-            $pinnedSatellites.forEach(sat => {
-                const index = satelliteMeshes.get(sat.noradId);
-                if (index !== undefined) {
-                    tempColor.setHex(0x6496ff);
-                    satelliteInstancedMesh.setColorAt(index, tempColor);
-                }
-            });
-            satelliteInstancedMesh.instanceColor.needsUpdate = true;
-        }, hasCollision ? 15000 : 10000);
-        highlightTimeouts.push(resetPinned);
+        for (let i = sats.length; i < 5000; i++) {
+            tempObj.position.set(0, 0, 0);
+            tempObj.scale.set(0, 0, 0);
+            tempObj.updateMatrix();
+            satMesh.setMatrixAt(i, tempObj.matrix);
+        }
 
-        // Reset non-pinned satellites
-        const resetOthers = setTimeout(() => {
-            $satellites.forEach((sat, idx) => {
-                if (!$pinnedSatellites.find(s => s.noradId === sat.noradId)) {
-                    const color = sat.atRisk ? 0xff4d4d : 0x4ade80;
-                    tempColor.setHex(color);
-                    satelliteInstancedMesh.setColorAt(idx, tempColor);
-                }
-            });
-            satelliteInstancedMesh.instanceColor.needsUpdate = true;
-        }, 2000);
-        highlightTimeouts.push(resetOthers);
+        satMesh.instanceMatrix.needsUpdate = true;
+        satMesh.instanceColor.needsUpdate = true;
+
+        updateGroundTracks(pinned, $simulationTime);
+    }
+
+    function updateGroundTracks(pinned, time) {
+        lineGroup.clear();
+        if (pinned.length === 0) return;
+
+        const gmst = getGMST(time);
+        
+        pinned.forEach(sat => {
+            const points = [];
+            const geo = eciToGeodetic(sat.position, gmst);
+            const r = 6400;
+            const theta = (geo.lon + 180) * (Math.PI / 180) - Math.PI;
+            const phi = geo.lat * (Math.PI / 180);
+            
+            const x = r * Math.cos(phi) * Math.cos(theta);
+            const z = r * Math.cos(phi) * Math.sin(theta);
+            const y = r * Math.sin(phi);
+
+            const start = new THREE.Vector3(0,0,0);
+            const end = new THREE.Vector3(sat.position.x, sat.position.y, sat.position.z);
+            
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([start, end]);
+            const line = new THREE.Line(lineGeo, lineMat);
+            lineGroup.add(line);
+        });
     }
 
     function animate() {
-        animationId = requestAnimationFrame(animate);
-
-        if (earthMesh) earthMesh.rotation.y += 0.0005;
-        if (starField) starField.rotation.y += 0.0001;
-
+        animationFrame = requestAnimationFrame(animate);
         controls.update();
         renderer.render(scene, camera);
     }
 
-    function onWindowResize() {
-        if (!camera || !renderer || !container) return;
+    function resize() {
         camera.aspect = container.clientWidth / container.clientHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(container.clientWidth, container.clientHeight);
     }
 
-    function cleanup() {
-        highlightTimeouts.forEach(clearTimeout);
-        highlightTimeouts = [];
-
-        if (scene) {
-            scene.traverse((object) => {
-                if (object.geometry) object.geometry.dispose();
-                if (object.material) {
-                    if (Array.isArray(object.material)) {
-                        object.material.forEach(m => m.dispose());
-                    } else {
-                        object.material.dispose();
-                    }
-                }
-            });
-        }
-
-        if (renderer) {
-            renderer.dispose();
-            if (container && renderer.domElement && container.contains(renderer.domElement)) {
-                container.removeChild(renderer.domElement);
-            }
-        }
-
-        if (controls) controls.dispose();
-
-        window.removeEventListener('resize', onWindowResize);
-    }
+    onDestroy(() => cancelAnimationFrame(animationFrame));
 </script>
 
-<div bind:this={container} class="scene-container"></div>
+<div bind:this={container} class="scene"></div>
 
 <style>
-    .scene-container {
-        width: 100%;
-        height: 100%;
-        position: relative;
-    }
+    .scene { width: 100%; height: 100%; }
 </style>
