@@ -24,3 +24,7 @@ Thumbs.db
 *~
 .netrwhist
 
+package-lock.json
+tree.py
+project_structure.md
+

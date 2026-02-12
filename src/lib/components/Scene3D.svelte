@@ -1,5 +1,5 @@
 <script>
-    import { onMount } from 'svelte';
+    import { onMount, onDestroy } from 'svelte';
     import * as THREE from 'three';
     import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
     import { satellites, pinnedSatellites, isAnalyzing } from '../utils/satelliteStore';
@@ -7,27 +7,39 @@
     let container;
     let scene, camera, renderer, controls;
     let earthMesh, starField;
+    let satelliteInstancedMesh;
     let satelliteMeshes = new Map();
     let animationId;
+    let highlightTimeouts = [];
 
     const R_EARTH = 6371;
+    const MAX_SATELLITES = 1000;
+    const tempObject = new THREE.Object3D();
+    const tempColor = new THREE.Color();
 
-    $: if ($satellites.length > 0) {
-        updateSatelliteMeshes();
+    // Reactive updates with debouncing
+    let updateScheduled = false;
+    $: if ($satellites.length > 0 && !updateScheduled) {
+        updateScheduled = true;
+        requestAnimationFrame(() => {
+            updateSatelliteMeshes();
+            updateScheduled = false;
+        });
     }
 
-    $: if ($pinnedSatellites) {
+    $: if ($pinnedSatellites || $isAnalyzing) {
         updatePinnedColors();
     }
 
     onMount(() => {
         initScene();
         animate();
+    });
 
-        return () => {
-            if (animationId) cancelAnimationFrame(animationId);
-            cleanup();
-        };
+    onDestroy(() => {
+        if (animationId) cancelAnimationFrame(animationId);
+        highlightTimeouts.forEach(clearTimeout);
+        cleanup();
     });
 
     function initScene() {
@@ -65,6 +77,7 @@
 
         createEarth();
         createStarField();
+        createSatelliteInstances();
 
         window.addEventListener('resize', onWindowResize);
     }
@@ -151,93 +164,124 @@
         scene.add(starField);
     }
 
-    function updateSatelliteMeshes() {
-        // Remove old meshes
-        satelliteMeshes.forEach(mesh => {
-            scene.remove(mesh);
-            mesh.geometry.dispose();
-            mesh.material.dispose();
-        });
-        satelliteMeshes.clear();
-
+    function createSatelliteInstances() {
         const geometry = new THREE.SphereGeometry(20, 8, 8);
+        const material = new THREE.MeshBasicMaterial();
+        
+        satelliteInstancedMesh = new THREE.InstancedMesh(
+            geometry,
+            material,
+            MAX_SATELLITES
+        );
+        satelliteInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        
+        // Enable per-instance colors
+        const colors = new Float32Array(MAX_SATELLITES * 3);
+        satelliteInstancedMesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+        
+        scene.add(satelliteInstancedMesh);
+    }
 
-        $satellites.forEach(sat => {
+    function updateSatelliteMeshes() {
+        if (!satelliteInstancedMesh) return;
+        
+        satelliteMeshes.clear();
+        
+        $satellites.forEach((sat, index) => {
+            // Update position
+            tempObject.position.set(sat.position.x, sat.position.y, sat.position.z);
+            tempObject.updateMatrix();
+            satelliteInstancedMesh.setMatrixAt(index, tempObject.matrix);
+            
+            // Update color
             const color = sat.atRisk ? 0xff4d4d : 0x4ade80;
-            const material = new THREE.MeshBasicMaterial({
-                color: color,
-                emissive: color,
-                emissiveIntensity: 0.5
-            });
-
-            const mesh = new THREE.Mesh(geometry, material);
-            mesh.position.set(sat.position.x, sat.position.y, sat.position.z);
-            mesh.userData = { noradId: sat.noradId };
-
-            scene.add(mesh);
-            satelliteMeshes.set(sat.noradId, mesh);
+            tempColor.setHex(color);
+            satelliteInstancedMesh.setColorAt(index, tempColor);
+            
+            // Store reference
+            satelliteMeshes.set(sat.noradId, index);
         });
+        
+        // Hide unused instances by moving them far away
+        for (let i = $satellites.length; i < MAX_SATELLITES; i++) {
+            tempObject.position.set(0, -100000, 0);
+            tempObject.updateMatrix();
+            satelliteInstancedMesh.setMatrixAt(i, tempObject.matrix);
+        }
+        
+        satelliteInstancedMesh.instanceMatrix.needsUpdate = true;
+        satelliteInstancedMesh.instanceColor.needsUpdate = true;
+        satelliteInstancedMesh.count = $satellites.length;
     }
 
     function updatePinnedColors() {
+        if (!satelliteInstancedMesh) return;
+
         if ($isAnalyzing) {
-            // Turn all to yellow during analysis
-            satelliteMeshes.forEach((mesh, id) => {
-                if (!$pinnedSatellites.find(s => s.noradId === id)) {
-                    mesh.material.color.setHex(0xfbbf24);
-                    mesh.material.emissive.setHex(0xfbbf24);
+            // Turn non-pinned satellites to yellow during analysis
+            $satellites.forEach((sat, index) => {
+                if (!$pinnedSatellites.find(s => s.noradId === sat.noradId)) {
+                    tempColor.setHex(0xfbbf24);
+                    satelliteInstancedMesh.setColorAt(index, tempColor);
                 }
             });
         } else {
             // Update pinned satellites to blue
             $pinnedSatellites.forEach(sat => {
-                const mesh = satelliteMeshes.get(sat.noradId);
-                if (mesh) {
-                    mesh.material.color.setHex(0x6496ff);
-                    mesh.material.emissive.setHex(0x6496ff);
+                const index = satelliteMeshes.get(sat.noradId);
+                if (index !== undefined) {
+                    tempColor.setHex(0x6496ff);
+                    satelliteInstancedMesh.setColorAt(index, tempColor);
                 }
             });
         }
+        
+        satelliteInstancedMesh.instanceColor.needsUpdate = true;
     }
 
     export function highlightResult(hasCollision) {
+        // Clear existing timeouts
+        highlightTimeouts.forEach(clearTimeout);
+        highlightTimeouts = [];
+
+        if (!satelliteInstancedMesh) return;
+
+        // Highlight pinned satellites
         $pinnedSatellites.forEach(sat => {
-            const mesh = satelliteMeshes.get(sat.noradId);
-            if (mesh) {
-                if (hasCollision) {
-                    mesh.material.color.setHex(0xff4d4d);
-                    mesh.material.emissive.setHex(0xff4d4d);
-                } else {
-                    mesh.material.color.setHex(0xffffff);
-                    mesh.material.emissive.setHex(0xffffff);
-                }
+            const index = satelliteMeshes.get(sat.noradId);
+            if (index !== undefined) {
+                const color = hasCollision ? 0xff4d4d : 0xffffff;
+                tempColor.setHex(color);
+                satelliteInstancedMesh.setColorAt(index, tempColor);
             }
         });
+        satelliteInstancedMesh.instanceColor.needsUpdate = true;
 
-        // Reset after timeout
-        setTimeout(() => {
+        // Reset pinned satellites after delay
+        const resetPinned = setTimeout(() => {
             $pinnedSatellites.forEach(sat => {
-                const mesh = satelliteMeshes.get(sat.noradId);
-                if (mesh) {
-                    mesh.material.color.setHex(0x6496ff);
-                    mesh.material.emissive.setHex(0x6496ff);
+                const index = satelliteMeshes.get(sat.noradId);
+                if (index !== undefined) {
+                    tempColor.setHex(0x6496ff);
+                    satelliteInstancedMesh.setColorAt(index, tempColor);
                 }
             });
+            satelliteInstancedMesh.instanceColor.needsUpdate = true;
         }, hasCollision ? 15000 : 10000);
+        highlightTimeouts.push(resetPinned);
 
         // Reset non-pinned satellites
-        setTimeout(() => {
-            satelliteMeshes.forEach((mesh, id) => {
-                if (!$pinnedSatellites.find(s => s.noradId === id)) {
-                    const sat = $satellites.find(s => s.noradId === id);
-                    if (sat) {
-                        const color = sat.atRisk ? 0xff4d4d : 0x4ade80;
-                        mesh.material.color.setHex(color);
-                        mesh.material.emissive.setHex(color);
-                    }
+        const resetOthers = setTimeout(() => {
+            $satellites.forEach((sat, idx) => {
+                if (!$pinnedSatellites.find(s => s.noradId === sat.noradId)) {
+                    const color = sat.atRisk ? 0xff4d4d : 0x4ade80;
+                    tempColor.setHex(color);
+                    satelliteInstancedMesh.setColorAt(idx, tempColor);
                 }
             });
+            satelliteInstancedMesh.instanceColor.needsUpdate = true;
         }, 2000);
+        highlightTimeouts.push(resetOthers);
     }
 
     function animate() {
@@ -258,6 +302,9 @@
     }
 
     function cleanup() {
+        highlightTimeouts.forEach(clearTimeout);
+        highlightTimeouts = [];
+
         if (scene) {
             scene.traverse((object) => {
                 if (object.geometry) object.geometry.dispose();
@@ -273,10 +320,12 @@
 
         if (renderer) {
             renderer.dispose();
-            if (container && renderer.domElement) {
+            if (container && renderer.domElement && container.contains(renderer.domElement)) {
                 container.removeChild(renderer.domElement);
             }
         }
+
+        if (controls) controls.dispose();
 
         window.removeEventListener('resize', onWindowResize);
     }

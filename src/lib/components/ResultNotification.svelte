@@ -1,4 +1,5 @@
 <script>
+    import { onDestroy } from 'svelte';
     import { analysisResult } from '../utils/satelliteStore';
 
     let visible = false;
@@ -20,6 +21,10 @@
         visible = false;
         clearTimeout(timeout);
     }
+
+    onDestroy(() => {
+        clearTimeout(timeout);
+    });
 </script>
 
 {#if $analysisResult && visible}
@@ -45,7 +50,7 @@
                     • {pair.sat1.name} ↔ {pair.sat2.name}: {pair.distance.toFixed(2)} km<br>
                 {/each}
             {:else}
-                All pinned satellites are at safe distances from each other.
+                All {$analysisResult.analyzedCount} pinned satellites are at safe distances from each other.
             {/if}
         </div>
     </div>
