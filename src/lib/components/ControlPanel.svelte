@@ -26,6 +26,23 @@
         const res = await analyzePinnedCollisions($pinnedSatellites);
         analysisResult.set(res);
     }
+    
+    // Format date for datetime-local input
+    function formatDateTimeLocal(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+    
+    function handleDateTimeChange(e) {
+        const newDate = new Date(e.target.value);
+        if (!isNaN(newDate.getTime())) {
+            simulationTime.set(newDate);
+        }
+    }
 </script>
 
 <div class="panel">
@@ -51,6 +68,29 @@
             </div>
             <div class="row">
                 <div class="time-display">{$simulationTime.toISOString().split('T')[1].split('.')[0]}</div>
+            </div>
+        </div>
+
+        <!-- NEW: Date & Time Section -->
+        <div class="section">
+            <h3>Date & Time</h3>
+            <div class="row">
+                <input 
+                    type="datetime-local" 
+                    value={formatDateTimeLocal($simulationTime)}
+                    on:change={handleDateTimeChange}
+                    class="datetime-input"
+                >
+            </div>
+            <div class="row quick-time">
+                <button on:click={() => simulationTime.set(new Date())}>Now</button>
+                <button on:click={() => simulationTime.update(t => new Date(t.getTime() + 3600000))}>+1h</button>
+                <button on:click={() => simulationTime.update(t => new Date(t.getTime() + 86400000))}>+1d</button>
+            </div>
+            <div class="row quick-time">
+                <button on:click={() => simulationTime.update(t => new Date(t.getTime() - 3600000))}>-1h</button>
+                <button on:click={() => simulationTime.update(t => new Date(t.getTime() - 86400000))}>-1d</button>
+                <button on:click={() => simulationTime.update(t => new Date(t.getTime() + 604800000))}>+1w</button>
             </div>
         </div>
 
@@ -109,7 +149,7 @@
 </div>
 
 <style>
-    .panel { background: rgba(0,0,0,0.8); height: 100%; color: #fff; padding: 20px; display: flex; flex-direction: column; gap: 20px; border-left: 1px solid #333; }
+    .panel { background: rgba(0,0,0,0.8); height: 100%; color: #fff; padding: 20px; display: flex; flex-direction: column; gap: 20px; border-left: 1px solid #333; overflow-y: auto; }
     .header h2 { margin: 0 0 15px 0; color: #6496ff; letter-spacing: 2px; }
     .tabs { display: flex; gap: 5px; margin-bottom: 20px; }
     .tabs button { flex: 1; background: #222; border: none; color: #888; padding: 8px; cursor: pointer; }
@@ -121,6 +161,9 @@
     button { background: #333; color: white; border: 1px solid #555; padding: 5px 10px; cursor: pointer; border-radius: 4px; }
     button:hover { background: #444; }
     input, select { background: #111; border: 1px solid #444; color: white; padding: 5px; width: 100%; }
+    .datetime-input { font-size: 12px; }
+    .quick-time { gap: 5px; }
+    .quick-time button { flex: 1; font-size: 11px; padding: 6px 4px; }
     .list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
     .item { display: flex; justify-content: space-between; background: #222; padding: 5px; font-size: 12px; }
     .alert { background: rgba(255,0,0,0.2); border: 1px solid red; padding: 10px; margin-top: 5px; font-size: 12px; }

@@ -1,61 +1,45 @@
-import { writable, derived, get } from 'svelte/store';
+import { writable, derived } from 'svelte/store';
 import { propagate, calculateOrbitalPeriod } from './orbitalMath';
 
+// Core Data
 export const rawSatellites = writable([]);
-export const pinnedSatellites = writable([]);
-export const searchQuery = writable('');
 export const simulationTime = writable(new Date());
 export const simulationSpeed = writable(1);
 export const isPaused = writable(false);
-export const visualizationMode = writable('risk'); 
-export const filterSettings = writable({
-    minAlt: 0,
-    maxAlt: 2000,
-    minInc: 0,
-    maxInc: 180,
-    showDebris: false
-});
 
+// UI State
+export const sidebarExpanded = writable(false); // Narrow vs Wide Sidebar
+export const panelOpen = writable(true);        // Is the content panel visible?
+export const activePanel = writable('search');  // Tab: controls, search, data, analysis
+
+// Search & Drag-n-Drop
+export const searchQuery = writable('');
+export const analysisCandidates = writable([]);
+export const analysisResult = writable(null);
+
+// Math: Process positions for the 3D globe
 export const processedSatellites = derived(
     [rawSatellites, simulationTime],
     ([$raw, $time]) => {
-        const sats = new Array($raw.length);
-        for(let i = 0; i < $raw.length; i++) {
-            const s = $raw[i];
+        return $raw.map(s => {
             const state = propagate(s, $time);
-            sats[i] = {
+            return {
                 ...s,
                 position: state.position,
-                velocity: state.velocity,
-                period: calculateOrbitalPeriod(s.meanMotion) / 60,
                 altitude: Math.sqrt(state.position.x**2 + state.position.y**2 + state.position.z**2) - 6371
             };
-        }
-        return sats;
-    }
-);
-
-export const filteredSatellites = derived(
-    [processedSatellites, searchQuery, filterSettings],
-    ([$sats, $query, $filters]) => {
-        const q = $query.toLowerCase();
-        return $sats.filter(s => {
-            if ($filters.minAlt > 0 && s.altitude < $filters.minAlt) return false;
-            if ($filters.maxAlt < 2000 && s.altitude > $filters.maxAlt) return false;
-            if (s.inclination < $filters.minInc || s.inclination > $filters.maxInc) return false;
-            if (q && !s.name.toLowerCase().includes(q) && !s.noradId.toString().includes(q)) return false;
-            return true;
         });
     }
 );
 
-export const comparisonData = derived(pinnedSatellites, ($pinned) => $pinned);
-export const stats = derived(filteredSatellites, ($sats) => ({
-    total: $sats.length,
-    leo: $sats.filter(s => s.period < 128).length,
-    meo: $sats.filter(s => s.period >= 128 && s.period < 1000).length,
-    geo: $sats.filter(s => s.period >= 1000).length
-}));
-
-export const analysisResult = writable(null);
-export const isAnalyzing = writable(false);
+// Filtered list for the Search UI
+export const filteredSatellites = derived(
+    [processedSatellites, searchQuery],
+    ([$sats, $query]) => {
+        const q = $query.toLowerCase();
+        if (!q) return $sats; // REMOVED SLICE - Returns all 5000+
+        return $sats.filter(s => 
+            s.name.toLowerCase().includes(q) || s.noradId.toString().includes(q)
+        );
+    }
+);
