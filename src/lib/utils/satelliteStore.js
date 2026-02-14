@@ -1,45 +1,105 @@
-import { writable, derived } from 'svelte/store';
+import { writable, derived, get as svelteGet } from 'svelte/store';
 import { propagate, calculateOrbitalPeriod } from './orbitalMath';
+import { browser } from '$app/environment';
 
-// Core Data
+// Core State
 export const rawSatellites = writable([]);
 export const simulationTime = writable(new Date());
 export const simulationSpeed = writable(1);
 export const isPaused = writable(false);
 
 // UI State
-export const sidebarExpanded = writable(false); // Narrow vs Wide Sidebar
-export const panelOpen = writable(true);        // Is the content panel visible?
-export const activePanel = writable('search');  // Tab: controls, search, data, analysis
-
-// Search & Drag-n-Drop
+export const selectedSatellite = writable(null);
+export const pinnedSatellites = writable([]);
 export const searchQuery = writable('');
-export const analysisCandidates = writable([]);
+export const visualizationMode = writable('normal');
+
+// Analysis State
 export const analysisResult = writable(null);
 
-// Math: Process positions for the 3D globe
-export const processedSatellites = derived(
-    [rawSatellites, simulationTime],
-    ([$raw, $time]) => {
-        return $raw.map(s => {
-            const state = propagate(s, $time);
-            return {
-                ...s,
-                position: state.position,
-                altitude: Math.sqrt(state.position.x**2 + state.position.y**2 + state.position.z**2) - 6371
-            };
-        });
-    }
+// Simulation ticker - MUST be after store definitions
+if (browser) {
+    let lastTime = Date.now();
+    const ticker = setInterval(() => {
+        // Use svelteGet directly
+        const paused = svelteGet(isPaused);
+        if (!paused) {
+            const now = Date.now();
+            const speed = svelteGet(simulationSpeed);
+            if (speed !== 0) {
+                const delta = (now - lastTime) * speed;
+                simulationTime.update(t => new Date(t.getTime() + delta));
+            }
+            lastTime = now;
+        } else {
+            lastTime = Date.now();
+        }
+    }, 1000 / 30);
+}
+
+// Optimized derived store
+export const filteredSatellites = derived(
+    [rawSatellites, simulationTime, searchQuery],
+    ([$raw, $time, $query], set) => {
+        if (!browser) {
+            set([]);
+            return;
+        }
+        
+        let frameId;
+        const compute = () => {
+            let candidates = $raw;
+            if ($query) {
+                const q = $query.toLowerCase();
+                candidates = $raw.filter(s => 
+                    s.name?.toLowerCase().includes(q) || 
+                    s.noradId?.toString().includes(q)
+                );
+            }
+
+            const limited = candidates.slice(0, 100);
+            const result = limited.map(s => {
+                try {
+                    const state = propagate(s, $time);
+                    const r2 = state.position.x**2 + state.position.y**2 + state.position.z**2;
+                    
+                    return {
+                        ...s,
+                        position: state.position,
+                        velocity: state.velocity,
+                        altitude: Math.sqrt(r2) - 6371,
+                        period: calculateOrbitalPeriod(s.meanMotion),
+                        // Keep original TLE data for re-propagation
+                        _tle: {
+                            inclination: s.inclination,
+                            raan: s.raan,
+                            eccentricity: s.eccentricity,
+                            argPerigee: s.argPerigee,
+                            meanAnomaly: s.meanAnomaly,
+                            meanMotion: s.meanMotion
+                        }
+                    };
+                } catch (e) {
+                    console.warn('Propagation failed for', s.name, e);
+                    return { ...s, altitude: 0, period: 0, error: true };
+                }
+            });
+            
+            set(result);
+        };
+        
+        cancelAnimationFrame(frameId);
+        frameId = requestAnimationFrame(compute);
+        
+        return () => cancelAnimationFrame(frameId);
+    },
+    []
 );
 
-// Filtered list for the Search UI
-export const filteredSatellites = derived(
-    [processedSatellites, searchQuery],
-    ([$sats, $query]) => {
-        const q = $query.toLowerCase();
-        if (!q) return $sats; // REMOVED SLICE - Returns all 5000+
-        return $sats.filter(s => 
-            s.name.toLowerCase().includes(q) || s.noradId.toString().includes(q)
-        );
-    }
-);
+export const stats = derived(rawSatellites, ($sats) => ({
+    total: $sats.length,
+    leo: $sats.filter(s => {
+        const period = calculateOrbitalPeriod(s.meanMotion);
+        return period > 0 && period < 128;
+    }).length
+}));

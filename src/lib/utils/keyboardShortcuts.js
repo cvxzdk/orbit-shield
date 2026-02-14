@@ -1,10 +1,17 @@
 import { get } from 'svelte/store';
 import { isPaused, simulationSpeed, simulationTime, visualizationMode, pinnedSatellites } from './satelliteStore';
 
+let handler = null;
+
 export function initKeyboardShortcuts() {
-    window.addEventListener('keydown', (e) => {
+    // Remove existing if any (HMR safety)
+    if (handler) {
+        window.removeEventListener('keydown', handler);
+    }
+    
+    handler = (e) => {
         // Ignore if typing in input
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
         
         switch(e.key) {
             case ' ': // Space - pause/resume
@@ -19,11 +26,13 @@ export function initKeyboardShortcuts() {
                 
             case '+':
             case '=': // Increase speed
+                e.preventDefault();
                 simulationSpeed.update(s => Math.min(s + 10, 1000));
                 break;
                 
             case '-':
             case '_': // Decrease speed
+                e.preventDefault();
                 simulationSpeed.update(s => Math.max(s - 10, -100));
                 break;
                 
@@ -53,5 +62,15 @@ export function initKeyboardShortcuts() {
                 pinnedSatellites.set([]);
                 break;
         }
-    });
+    };
+    
+    window.addEventListener('keydown', handler);
+    
+    // Return cleanup function
+    return () => {
+        if (handler) {
+            window.removeEventListener('keydown', handler);
+            handler = null;
+        }
+    };
 }

@@ -5,11 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="%sveltekit.assets%/favicon.png" />
     
-    <title>Satellite Collision Detector</title>
-    <meta name="description" content="Real-time satellite collision detection system using Starlink data" />
+    <title>KESSLER | Orbital Collision Monitor</title>
+    <meta name="description" content="Real-time satellite collision detection system using Starlink orbital data" />
     
-    <!-- Preload Three.js for better performance -->
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
+    <!-- Preconnect for performance -->
+    <link rel="preconnect" href="https://raw.githubusercontent.com">
+    <link rel="preconnect" href="https://celestrak.org">
+    
+    <!-- Preload fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Preload Three.js -->
+   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
     
     <style>
         /* Global reset and base styles */
@@ -26,10 +35,10 @@
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
-            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            background: linear-gradient(135deg, #0a0e1a 0%, #050810 100%);
             color: #ffffff;
         }
 
@@ -40,7 +49,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            background: linear-gradient(135deg, #0a0e1a 0%, #050810 100%);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -55,22 +64,30 @@
         }
 
         .loading-logo {
-            font-size: 48px;
-            margin-bottom: 20px;
+            width: 80px;
+            height: 80px;
+            margin-bottom: 24px;
             animation: float 3s ease-in-out infinite;
+        }
+
+        .loading-logo svg {
+            width: 100%;
+            height: 100%;
+            color: #64a0ff;
         }
 
         .loading-text {
             font-size: 18px;
             color: rgba(255, 255, 255, 0.7);
             margin-bottom: 30px;
+            letter-spacing: 2px;
         }
 
         .loading-spinner {
             width: 50px;
             height: 50px;
-            border: 4px solid rgba(255, 255, 255, 0.1);
-            border-top-color: #6496ff;
+            border: 3px solid rgba(100, 150, 255, 0.15);
+            border-top-color: #64a0ff;
             border-radius: 50%;
             animation: spin 1s linear infinite;
         }
@@ -99,32 +116,41 @@
         }
 
         ::-webkit-scrollbar-track {
-            background: rgba(255, 255, 255, 0.02);
+            background: rgba(100, 150, 255, 0.05);
+            border-radius: 3px;
         }
 
         ::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.15);
+            background: rgba(100, 150, 255, 0.2);
             border-radius: 3px;
         }
 
         ::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.25);
+            background: rgba(100, 150, 255, 0.35);
         }
 
         /* Firefox scrollbar */
         * {
             scrollbar-width: thin;
-            scrollbar-color: rgba(255, 255, 255, 0.15) rgba(255, 255, 255, 0.02);
+            scrollbar-color: rgba(100, 150, 255, 0.2) rgba(100, 150, 255, 0.05);
         }
     </style>
 
     %sveltekit.head%
+<base target="_blank">
 </head>
 <body data-sveltekit-preload-data="hover">
     <!-- Loading Screen -->
     <div id="loading-screen">
-        <div class="loading-logo">🛰️</div>
-        <div class="loading-text">Initializing Satellite Network...</div>
+        <div class="loading-logo">
+            <svg viewBox="0 0 100 100" fill="none" stroke="currentColor">
+                <circle cx="50" cy="50" r="15" stroke-width="2"/>
+                <ellipse cx="50" cy="50" rx="45" ry="18" stroke-width="1.5" transform="rotate(60 50 50)"/>
+                <ellipse cx="50" cy="50" rx="45" ry="18" stroke-width="1.5" transform="rotate(120 50 50)"/>
+                <circle cx="85" cy="35" r="4" fill="currentColor"/>
+            </svg>
+        </div>
+        <div class="loading-text">INITIALIZING ORBITAL NETWORK</div>
         <div class="loading-spinner"></div>
     </div>
 
@@ -142,7 +168,7 @@
                         loadingScreen.remove();
                     }, 500);
                 }
-            }, 1000);
+            }, 800);
         });
 
         // Handle visibility change (pause/resume animations when tab is inactive)
