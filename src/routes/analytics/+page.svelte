@@ -27,7 +27,6 @@
         analytics.totalSatellites = sats.length;
         analytics.activeAlerts = $alerts.length;
         
-        // Calculate average altitude
         const altitudes = sats.map(s => {
             const n = (s.meanMotion * 2 * Math.PI) / 86400;
             const a = Math.pow(398600.4418 / (n * n), 1/3);
@@ -36,7 +35,6 @@
         
         analytics.averageAltitude = altitudes.reduce((sum, a) => sum + a, 0) / altitudes.length;
         
-        // Inclination distribution
         const incBuckets = Array(18).fill(0);
         sats.forEach(s => {
             const bucket = Math.floor(s.inclination / 10);
@@ -47,7 +45,6 @@
             count
         }));
         
-        // Altitude distribution
         const altBuckets = Array(10).fill(0);
         altitudes.forEach(alt => {
             const bucket = Math.floor(alt / 200);
@@ -58,17 +55,14 @@
             count
         }));
         
-        // Collision risk assessment
         const criticalAlerts = $alerts.filter(a => a.severity === 'CRITICAL').length;
         analytics.collisionRisk = criticalAlerts > 0 ? 'CRITICAL' : 
                                   $alerts.length > 5 ? 'HIGH' :
                                   $alerts.length > 2 ? 'MEDIUM' : 'LOW';
         
-        // Orbital planes (approximate)
         const raanGroups = new Set(sats.map(s => Math.floor(s.raan / 10)));
         analytics.orbitalPlanes = raanGroups.size;
         
-        // Recent events
         analytics.recentEvents = $alerts.slice(0, 5).map(a => ({
             time: a.timestamp,
             type: a.severity,
@@ -85,7 +79,6 @@
     </div>
     
     <div class="analytics-grid">
-        <!-- Key Metrics -->
         <div class="metric-card bg-glass">
             <div class="metric-icon">🛰️</div>
             <div class="metric-content">
@@ -118,7 +111,6 @@
             </div>
         </div>
         
-        <!-- Charts -->
         <div class="chart-card bg-glass">
             <div class="card-header">
                 <h3>Inclination Distribution</h3>
@@ -145,7 +137,6 @@
             />
         </div>
         
-        <!-- Recent Events -->
         <div class="events-card bg-glass">
             <div class="card-header">
                 <h3>Recent Collision Alerts</h3>
@@ -166,7 +157,6 @@
             </div>
         </div>
         
-        <!-- Statistics Summary -->
         <div class="stats-card bg-glass">
             <div class="card-header">
                 <h3>Orbital Statistics</h3>
