@@ -1,0 +1,225 @@
+/* ===================================
+   KESSLER Design System
+   Professional CSS Variables
+   =================================== */
+
+:root {
+  /* === COLOR PALETTE === */
+  
+  /* Primary Colors - Blue Spectrum */
+  --color-primary-50: #e6f2ff;
+  --color-primary-100: #b3d9ff;
+  --color-primary-200: #80c0ff;
+  --color-primary-300: #4da7ff;
+  --color-primary-400: #1a8eff;
+  --color-primary-500: #0070e6;
+  --color-primary-600: #0057b3;
+  --color-primary-700: #003f80;
+  --color-primary-800: #00264d;
+  --color-primary-900: #000d1a;
+
+  /* Accent Colors - Cyan/Teal */
+  --color-accent-50: #e0ffff;
+  --color-accent-100: #b3f5ff;
+  --color-accent-200: #80ebff;
+  --color-accent-300: #4de1ff;
+  --color-accent-400: #1ad7ff;
+  --color-accent-500: #00c6ff;
+  --color-accent-600: #009acc;
+  --color-accent-700: #006e99;
+  --color-accent-800: #004266;
+  --color-accent-900: #001633;
+
+  /* Neutral Colors - Grays */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+
+  /* Status Colors */
+  --color-success: #34c759;
+  --color-success-light: rgba(52, 199, 89, 0.1);
+  --color-warning: #ffcc00;
+  --color-warning-light: rgba(255, 204, 0, 0.1);
+  --color-error: #ff3b30;
+  --color-error-light: rgba(255, 59, 48, 0.1);
+  --color-info: #5ac8fa;
+  --color-info-light: rgba(90, 200, 250, 0.1);
+
+  /* === BACKGROUNDS === */
+  --bg-primary: linear-gradient(135deg, #0a0e1a 0%, #050810 100%);
+  --bg-secondary: rgba(255, 255, 255, 0.06);
+  --bg-tertiary: rgba(255, 255, 255, 0.04);
+  --bg-glass: rgba(255, 255, 255, 0.08);
+  --bg-glass-hover: rgba(255, 255, 255, 0.12);
+  --bg-overlay: rgba(0, 0, 0, 0.6);
+
+  /* === BORDERS === */
+  --border-color-primary: rgba(255, 255, 255, 0.12);
+  --border-color-secondary: rgba(255, 255, 255, 0.08);
+  --border-color-accent: rgba(79, 172, 254, 0.3);
+  --border-radius-sm: 8px;
+  --border-radius-md: 12px;
+  --border-radius-lg: 16px;
+  --border-radius-xl: 20px;
+  --border-radius-full: 9999px;
+
+  /* === TYPOGRAPHY === */
+  --font-family-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+  --font-family-mono: 'SF Mono', 'Fira Code', 'Monaco', 'Courier New', monospace;
+
+  /* Font Sizes */
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 1.875rem;  /* 30px */
+  --font-size-4xl: 2.25rem;   /* 36px */
+  --font-size-5xl: 3rem;      /* 48px */
+
+  /* Font Weights */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  /* Line Heights */
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+
+  /* === SPACING === */
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+  --space-12: 3rem;     /* 48px */
+  --space-16: 4rem;     /* 64px */
+  --space-20: 5rem;     /* 80px */
+
+  /* === SHADOWS === */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+  --shadow-glow: 0 0 20px rgba(79, 172, 254, 0.4);
+  --shadow-glow-strong: 0 0 40px rgba(79, 172, 254, 0.6);
+
+  /* === TRANSITIONS === */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 500ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* === BACKDROP BLUR === */
+  --blur-sm: blur(20px);
+  --blur-md: blur(40px);
+  --blur-lg: blur(60px);
+
+  /* === Z-INDEX LAYERS === */
+  --z-background: -1;
+  --z-base: 0;
+  --z-overlay: 10;
+  --z-dropdown: 100;
+  --z-modal: 1000;
+  --z-toast: 2000;
+  --z-tooltip: 3000;
+
+  /* === COMPONENT SPECIFIC === */
+  --panel-width: 380px;
+  --navbar-height: 64px;
+  --sidebar-width: 280px;
+}
+
+/* === UTILITY CLASSES === */
+
+.text-primary { color: var(--color-primary-500); }
+.text-accent { color: var(--color-accent-500); }
+.text-success { color: var(--color-success); }
+.text-warning { color: var(--color-warning); }
+.text-error { color: var(--color-error); }
+.text-muted { color: rgba(255, 255, 255, 0.6); }
+
+.bg-glass {
+  background: var(--bg-glass);
+  backdrop-filter: var(--blur-md) saturate(180%);
+  -webkit-backdrop-filter: var(--blur-md) saturate(180%);
+  border: 1px solid var(--border-color-primary);
+}
+
+.bg-glass:hover {
+  background: var(--bg-glass-hover);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.shadow-glow { box-shadow: var(--shadow-glow); }
+.shadow-glow-strong { box-shadow: var(--shadow-glow-strong); }
+
+/* === ANIMATIONS === */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { 
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to { 
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  from { 
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to { 
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { 
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% { 
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-fadeIn { animation: fadeIn var(--transition-base); }
+.animate-slideUp { animation: slideUp var(--transition-base); }
+.animate-slideDown { animation: slideDown var(--transition-base); }
+.animate-pulse { animation: pulse 2s ease-in-out infinite; }
+.animate-spin { animation: spin 1s linear infinite; }
